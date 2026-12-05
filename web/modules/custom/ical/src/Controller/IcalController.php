@@ -76,26 +76,29 @@ class IcalController implements ContainerInjectionInterface {
     $conditions = $query->orConditionGroup();
     $has_optional_filter = FALSE;
 
-    $organiser = (int) $request->query->get('organiser');
-    if (!empty($organiser)) {
-      $conditions->condition('field_event_organiser.entity:node.field_official_id', $organiser);
+    $organisers = array_values(array_filter(array_map('intval', $this->getFilterValues($request, 'organiser'))));
+    if ($organisers) {
+      $organiser_group = $query->orConditionGroup()
+        ->condition('field_event_organiser.entity:node.field_official_id', $organisers, 'IN')
+        ->condition('field_event_organiser.entity:node.field_parent_organisation.entity:node.field_official_id', $organisers, 'IN');
+      $conditions->condition($organiser_group);
       $has_optional_filter = TRUE;
     }
 
-    $city = $request->query->get('city');
-    if (!empty($city)) {
+    $cities = $this->getFilterValues($request, 'city');
+    if ($cities) {
       $city_group = $query->orConditionGroup()
-        ->condition('field_place.entity:taxonomy_term.field_official_id', $city)
-        ->condition('field_place.entity:taxonomy_term.field_municipality.entity:taxonomy_term.field_official_id', $city);
+        ->condition('field_place.entity:taxonomy_term.field_official_id', $cities, 'IN')
+        ->condition('field_place.entity:taxonomy_term.field_municipality.entity:taxonomy_term.field_official_id', $cities, 'IN');
       $conditions->condition($city_group);
       $has_optional_filter = TRUE;
     }
 
-    $region = $request->query->get('region');
-    if (!empty($region)) {
+    $regions = $this->getFilterValues($request, 'region');
+    if ($regions) {
       $region_group = $query->orConditionGroup()
-        ->condition('field_place.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id', $region)
-        ->condition('field_place.entity:taxonomy_term.field_municipality.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id', $region);
+        ->condition('field_place.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id', $regions, 'IN')
+        ->condition('field_place.entity:taxonomy_term.field_municipality.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id', $regions, 'IN');
       $conditions->condition($region_group);
       $has_optional_filter = TRUE;
     }
@@ -132,6 +135,39 @@ class IcalController implements ContainerInjectionInterface {
     return new Response((string) $component, 200, [
       'Content-Type' => 'text/calendar; charset=utf-8',
     ]);
+  }
+
+  /**
+   * Returns non-empty values for a filter, preserving repeated query parameters.
+   *
+   * @return string[]
+   *   Unique filter values, including values supplied using array notation.
+   */
+  private function getFilterValues(Request $request, string $name): array {
+    // PHP's query bag only retains the last value of repeated unbracketed keys.
+    // Read the original string, rather than Request::getQueryString(), which
+    // normalizes the query and also discards repeated keys.
+    $query_string = $request->server->get('QUERY_STRING', '');
+    $parameters = [];
+    if ($query_string !== '') {
+      foreach (explode('&', $query_string) as $part) {
+        parse_str($part, $parameter);
+        $parameters[] = $parameter;
+      }
+    }
+    else {
+      $parameters[] = $request->query->all();
+    }
+
+    $values = [];
+    foreach ($parameters as $parameter) {
+      foreach ((array) ($parameter[$name] ?? []) as $value) {
+        if (is_scalar($value) && !empty($value)) {
+          $values[] = (string) $value;
+        }
+      }
+    }
+    return array_values(array_unique($values));
   }
 
   /**

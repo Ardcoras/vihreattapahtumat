@@ -7,6 +7,7 @@ namespace Drupal\ical\Controller;
 use DateTimeImmutable;
 use DateTimeZone;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\node\NodeInterface;
 use Eluceo\iCal\Domain\Entity\Calendar;
@@ -33,6 +34,7 @@ class IcalController implements ContainerInjectionInterface {
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly EntityFieldManagerInterface $entityFieldManager,
   ) {
   }
 
@@ -42,6 +44,7 @@ class IcalController implements ContainerInjectionInterface {
   public static function create(ContainerInterface $container): self {
     return new self(
       $container->get('entity_type.manager'),
+      $container->get('entity_field.manager'),
     );
   }
 
@@ -79,8 +82,13 @@ class IcalController implements ContainerInjectionInterface {
     $organisers = array_values(array_filter(array_map('intval', $this->getFilterValues($request, 'organiser'))));
     if ($organisers) {
       $organiser_group = $query->orConditionGroup()
-        ->condition('field_event_organiser.entity:node.field_official_id', $organisers, 'IN')
-        ->condition('field_event_organiser.entity:node.field_parent_organisation.entity:node.field_official_id', $organisers, 'IN');
+        ->condition('field_event_organiser.entity:node.field_official_id', $organisers, 'IN');
+      // Older installations may not have organisation hierarchy configured.
+      // Referencing an absent field prevents the entire OR query from running.
+      $organisation_fields = $this->entityFieldManager->getFieldDefinitions('node', 'organisation');
+      if (isset($organisation_fields['field_parent_organisation'])) {
+        $organiser_group->condition('field_event_organiser.entity:node.field_parent_organisation.entity:node.field_official_id', $organisers, 'IN');
+      }
       $conditions->condition($organiser_group);
       $has_optional_filter = TRUE;
     }

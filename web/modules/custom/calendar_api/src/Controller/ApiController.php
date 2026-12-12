@@ -19,13 +19,13 @@ final class ApiController implements ContainerInjectionInterface {
   }
 
   public function events(Request $request): JsonResponse {
-    [$district, $campaign] = $this->scope($request);
-    return $this->response(['events' => $this->api->events($district, $campaign)]);
+    $district = $this->scope($request);
+    return $this->response(['events' => $this->api->events($district)]);
   }
 
   public function event(Request $request, string $id): JsonResponse {
-    [$district, $campaign] = $this->scope($request);
-    return $this->response(['event' => $this->api->event($id, $district, $campaign)]);
+    $district = $this->scope($request);
+    return $this->response(['event' => $this->api->event($id, $district)]);
   }
 
   public function putOperation(Request $request, string $uuid): JsonResponse {
@@ -46,13 +46,12 @@ final class ApiController implements ContainerInjectionInterface {
     return $this->response($result, $result['state'] === 'pending' ? 202 : 200);
   }
 
-  private function scope(Request $request): array {
+  private function scope(Request $request): string {
     $district = $request->query->get('district');
-    $campaign = $request->query->get('campaign');
-    if (!is_string($district) || $district === '' || !is_string($campaign) || $campaign === '' || strlen($campaign) > 100 || strlen($district) > 100) {
-      throw new BadRequestHttpException('district and campaign are required (at most 100 characters each).');
+    if (!is_string($district) || $district === '' || strlen($district) > 100) {
+      throw new BadRequestHttpException('district is required (at most 100 characters).');
     }
-    return [$district, $campaign];
+    return $district;
   }
 
   private function response(array $data, int $status = 200): JsonResponse {

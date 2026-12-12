@@ -16,10 +16,10 @@ final class Policy {
   }
 
   public static function payload(mixed $value): array {
-    if (!is_array($value) || count($value) !== 5) {
-      throw new BadRequestHttpException('Expected five participation fields.');
+    if (!is_array($value) || count($value) !== 4) {
+      throw new BadRequestHttpException('Expected four participation fields.');
     }
-    foreach (['event_id', 'candidate_id', 'district', 'campaign'] as $key) {
+    foreach (['event_id', 'candidate_id', 'district'] as $key) {
       if (!isset($value[$key]) || !is_string($value[$key]) || $value[$key] === '' || strlen($value[$key]) > 100) {
         throw new BadRequestHttpException('Invalid ' . $key);
       }
@@ -28,7 +28,7 @@ final class Policy {
       throw new BadRequestHttpException('registered must be a JSON boolean.');
     }
     // Fixed order makes retries independent of JSON object key ordering.
-    return array_intersect_key(array_replace(array_fill_keys(['event_id', 'candidate_id', 'registered', 'district', 'campaign'], NULL), $value), array_flip(['event_id', 'candidate_id', 'registered', 'district', 'campaign']));
+    return array_intersect_key(array_replace(array_fill_keys(['event_id', 'candidate_id', 'registered', 'district'], NULL), $value), array_flip(['event_id', 'candidate_id', 'registered', 'district']));
   }
 
   public static function open(bool $public, bool $cancelled, bool $enabled, int $start, ?int $deadline, int $capacity, int $count, int $now): bool {

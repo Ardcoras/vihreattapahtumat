@@ -21,12 +21,12 @@ function calendar_api_entity_presave(EntityInterface $entity): void {
   if ($entity instanceof NodeInterface && $entity->getType() === 'event' && !$entity->isNew()) {
     \Drupal::service('calendar_api.api')->lockEvent((int) $entity->id());
   }
-  if ($entity instanceof NodeInterface && $entity->getType() === 'event' && $entity->hasField('field_calendar_api_campaign') && !$entity->get('field_calendar_api_campaign')->isEmpty()) {
+  if ($entity instanceof NodeInterface && $entity->getType() === 'event') {
     if (mb_strlen($entity->label()) > 256 || $entity->get('field_event_datetime')->isEmpty()) {
-      throw new \Drupal\Core\Entity\EntityStorageException('Campaign events require a start time and a title of at most 256 characters.');
+      throw new \Drupal\Core\Entity\EntityStorageException('Events require a start time and a title of at most 256 characters.');
     }
     if (mb_strlen(\Drupal::service('calendar_api.api')->location($entity)) > 1000) {
-      throw new \Drupal\Core\Entity\EntityStorageException('Campaign event location exceeds 1000 characters.');
+      throw new \Drupal\Core\Entity\EntityStorageException('Event location exceeds 1000 characters.');
     }
     $capacity = $entity->get('field_calendar_api_capacity')->value;
     if ($capacity !== NULL && $capacity !== '' && (int) $capacity < 1) {
@@ -41,7 +41,7 @@ function calendar_api_entity_presave(EntityInterface $entity): void {
   $storage = \Drupal::entityTypeManager()->getStorage('node');
   $storage->resetCache([$event->id()]);
   $event = $storage->load($event->id());
-  if ($entity->isNew() && !$event->get('field_calendar_api_campaign')->isEmpty()) {
+  if ($entity->isNew()) {
     $candidate = $entity->get('candidate')->entity;
     if (!$candidate instanceof NodeInterface || $candidate->getType() !== 'candidate' || !$candidate->isPublished() || !$api->registrationOpen($event)) {
       throw new \Drupal\Core\Entity\EntityStorageException('Candidate is ineligible or registration is closed.');

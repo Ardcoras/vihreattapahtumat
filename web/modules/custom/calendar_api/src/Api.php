@@ -41,8 +41,8 @@ final class Api {
     return $credential;
   }
 
-  public function inScope(NodeInterface $node, string $district, string $campaign): bool {
-    if ($node->getType() !== 'event' || $campaign === '' || $node->get('field_calendar_api_campaign')->value !== $campaign) {
+  public function inScope(NodeInterface $node, string $district): bool {
+    if ($node->getType() !== 'event') {
       return FALSE;
     }
     $map = $this->configs->get('calendar_api.settings')->get('district_regions') ?? [];
@@ -68,13 +68,13 @@ final class Api {
     return $node->isPublished() && $node->access('view', new AnonymousUserSession());
   }
 
-  public function events(string $district, string $campaign): array {
+  public function events(string $district): array {
     $storage = $this->entities->getStorage('node');
-    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('type', 'event')->condition('status', 1)->condition('field_calendar_api_campaign', $campaign)->sort('nid')->execute();
+    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('type', 'event')->condition('status', 1)->sort('nid')->execute();
     $events = [];
     foreach ($storage->loadMultiple($ids) as $node) {
-      if ($this->publicEvent($node) && $this->inScope($node, $district, $campaign)) {
-        $events[] = $this->serialize($node, $district, $campaign);
+      if ($this->publicEvent($node) && $this->inScope($node, $district)) {
+        $events[] = $this->serialize($node, $district);
       }
     }
     return $events;
@@ -88,10 +88,10 @@ final class Api {
     return $storage->load(reset($ids));
   }
 
-  public function event(string $id, string $district, string $campaign): array {
+  public function event(string $id, string $district): array {
     $node = $this->loadEvent($id);
-    if (!$node || !$this->publicEvent($node) || !$this->inScope($node, $district, $campaign)) { throw new NotFoundHttpException(); }
-    return $this->serialize($node, $district, $campaign);
+    if (!$node || !$this->publicEvent($node) || !$this->inScope($node, $district)) { throw new NotFoundHttpException(); }
+    return $this->serialize($node, $district);
   }
 
   private function timestamp(?string $date): ?int {
@@ -122,7 +122,7 @@ final class Api {
     return implode('; ', $places);
   }
 
-  private function serialize(NodeInterface $event, string $district, string $campaign): array {
+  private function serialize(NodeInterface $event, string $district): array {
     $format = static fn (?int $timestamp) => $timestamp === NULL ? NULL : (new \DateTimeImmutable('@' . $timestamp))->setTimezone(new \DateTimeZone('Europe/Helsinki'))->format(DATE_ATOM);
     $start = $format($this->timestamp($event->get('field_event_datetime')->value));
     if ($start === NULL) { throw new \UnexpectedValueException('Calendar API event has no start time.'); }
@@ -130,7 +130,7 @@ final class Api {
       throw new \UnexpectedValueException('Calendar API event exceeds contract text limits.');
     }
     return ['id' => $event->uuid(), 'title' => $event->label(), 'start' => $start, 'location' => $this->location($event),
-      'url' => $event->toUrl('canonical', ['absolute' => TRUE, 'https' => TRUE])->toString(), 'district' => $district, 'campaign' => $campaign,
+      'url' => $event->toUrl('canonical', ['absolute' => TRUE, 'https' => TRUE])->toString(), 'district' => $district,
       'status' => $event->get('field_calendar_api_cancelled')->value ? 'cancelled' : 'scheduled', 'public' => TRUE,
       'registration_open' => $this->registrationOpen($event), 'registration_closes' => $format($this->timestamp($event->get('field_calendar_api_deadline')->value))];
   }
@@ -142,7 +142,7 @@ final class Api {
   }
 
   private function credentialScope(array $payload, object $credential): void {
-    if ($payload['district'] !== $credential->district || $payload['campaign'] !== $credential->campaign) { throw new AccessDeniedHttpException('Outside credential scope.'); }
+    if ($payload['district'] !== $credential->district) { throw new AccessDeniedHttpException('Outside credential scope.'); }
   }
 
   public function operation(string $uuid, object $credential): array {
@@ -162,7 +162,9 @@ final class Api {
     $existing = $this->operation($uuid, $credential);
     if ($existing['state'] !== 'not_found') {
       $old = $this->db->select('calendar_api_operation', 'o')->fields('o', ['payload'])->condition('uuid', $uuid)->execute()->fetchField();
-      if ($old !== $encoded) { throw new ConflictHttpException('UUID already has another payload.'); }
+      $previous = json_decode($old, TRUE, 16, JSON_THROW_ON_ERROR);
+      unset($previous['campaign']); // Preserve retries of operations accepted by the earlier contract.
+      if (json_encode(Policy::payload($previous), JSON_THROW_ON_ERROR) !== $encoded) { throw new ConflictHttpException('UUID already has another payload.'); }
       return $existing;
     }
     if (!$this->configs->get('calendar_api.settings')->get('participation_enabled')) { throw new ServiceUnavailableHttpException(NULL, 'Participation disabled.'); }
@@ -197,13 +199,13 @@ final class Api {
       $account = $credential ? $this->entities->getStorage('user')->load($credential->uid) : NULL;
       $event = $this->loadEvent($payload['event_id']);
       $reason = NULL;
-      if (!$credential || !$account || !$account->isActive() || !$account->hasPermission('use key authentication') || !$account->hasPermission('use candidate participation api') || $credential->district !== $payload['district'] || $credential->campaign !== $payload['campaign']) { $reason = 'credential_revoked'; }
+      if (!$credential || !$account || !$account->isActive() || !$account->hasPermission('use key authentication') || !$account->hasPermission('use candidate participation api') || $credential->district !== $payload['district']) { $reason = 'credential_revoked'; }
       elseif (!$event) { $reason = 'event_unavailable'; }
       else {
         $this->lockEvent((int) $event->id());
         $event = $this->loadEvent($payload['event_id']);
         $candidate = ctype_digit($payload['candidate_id']) ? $this->entities->getStorage('node')->load((int) $payload['candidate_id']) : NULL;
-        if (!$event || !$this->inScope($event, $payload['district'], $payload['campaign'])) { $reason = 'event_out_of_scope'; }
+        if (!$event || !$this->inScope($event, $payload['district'])) { $reason = 'event_out_of_scope'; }
         elseif (!$candidate instanceof NodeInterface || $candidate->getType() !== 'candidate' || !$candidate->isPublished()) { $reason = 'candidate_ineligible'; }
         else {
           $storage = $this->entities->getStorage('candidate_registration');

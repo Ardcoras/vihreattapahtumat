@@ -8,7 +8,7 @@ Participation remains disabled by default.
 Protected operation routes use Drupal's `key_auth` authentication provider and
 require `use candidate participation api` in addition to `use key authentication`.
 The caller must supply its key_auth API key in the `api-key` header over HTTPS.
-District/campaign authorization is assigned separately to that Drupal account;
+Area authorization is assigned separately to that Drupal account;
 this module has no API-key storage or key generation implementation.
 
 ## Staging setup
@@ -37,10 +37,10 @@ vendor/bin/drush php:script scripts/calendar_api_candidates.drush.php > candidat
 
 Mapping values are **official region IDs**, not taxonomy term IDs. Event places
 and their municipalities supply region membership; unmapped districts return an
-empty snapshot. Populate an event's Campaign field with the campaign identifier (for example `EV27`) to opt in.
+empty snapshot. All public events in the mapped area are eligible; no opt-in field is required.
 Cancelled events remain published to advertise cancellation. Unpublishing or
 removing anonymous view access removes them from discovery entirely. Registration
-is enabled by default for opted-in events until start, optionally limited by a
+is enabled by default until start, optionally limited by a
 positive capacity or an earlier UTC-stored deadline. Attendance withdrawal remains
 possible after closure/cancellation/unpublication while still within scope.
 
@@ -53,8 +53,7 @@ baseline grants event-creation API access to authenticated users, so a participa
 role alone does not remove those inherited permissions.
 
 Set `CALENDAR_API_IDENTITY` (stable integration name), `CALENDAR_API_UID` (that
-Drupal user's numeric ID), `CALENDAR_API_DISTRICT`, and `CALENDAR_API_CAMPAIGN`
-(for example `EV27`) in the process environment. Run:
+Drupal user's numeric ID), `CALENDAR_API_DISTRICT` in the process environment. Run:
 
 ```sh
 vendor/bin/drush php:script scripts/calendar_api_scope.drush.php
@@ -82,19 +81,18 @@ should be enabled as part of this test rollout.
 
 ## Wire contract and bot adapter
 
-- `GET /events?district=test-district&campaign=EV27`: complete `{"events": [...]}`.
-- `GET /events/{event-uuid}?district=test-district&campaign=EV27`: `{"event": {...}}`.
+- `GET /events?district=test-district`: complete `{"events": [...]}`.
+- `GET /events/{event-uuid}?district=test-district`: `{"event": {...}}`.
 - `PUT /candidates/operations/{uuid}`: authenticated JSON with string `event_id`, string numeric
-  `candidate_id`, boolean `registered`, string `district`, string `campaign`.
+  `candidate_id`, boolean `registered`, string `district`.
 - `GET /candidates/operations/{uuid}`: authenticated durable result, or HTTP 200
   `{"id":"...","state":"not_found"}` if never accepted.
 
 Events use node UUIDs, offset-bearing Helsinki timestamps (including DST), HTTPS
 canonical URLs, title/location and contract fields. `public` is always true.
-Private/unpublished detail requests return 404. Scope filters are AND, independent
-of the older iCal feed's OR semantics. Responses use `no-store` to prevent stale
+Private/unpublished detail requests return 404. The district filter selects the configured geographical region mapping. Responses use `no-store` to prevent stale
 public copies or cross-credential operation caching. New metadata fields are
-editable on the event form. Other calendar events remain outside this integration.
+editable on the event form. All anonymously viewable events in the requested area are included.
 
 The bot repository is not present here. Update its adapter to omit credentials
 on discovery, retain them on operations, and treat omission from a **successful
@@ -121,7 +119,7 @@ and behavior are unchanged.
 
 Calendar form saves/deletes share per-event transactional locks with operations;
 the database additionally prevents duplicate attendance. Existing organiser views
-remain the authoritative attendance UI. Business rules apply to new campaign-event form
+remain the authoritative attendance UI. Business rules apply to new event form
 registrations too. Existing notes are retained by desired-state no-op operations.
 
 ## Verification

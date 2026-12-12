@@ -1,6 +1,6 @@
 name: Calendar events and candidate API
 type: module
-description: Public campaign discovery and durable candidate participation operations.
+description: Public area-based event discovery and durable candidate participation operations.
 core_version_requirement: ^11
 package: Custom
 dependencies:

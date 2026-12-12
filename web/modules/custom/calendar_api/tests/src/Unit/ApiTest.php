@@ -53,17 +53,17 @@ final class ApiTest extends TestCase {
     $configs = $this->createMock(ConfigFactoryInterface::class);
     $configs->method('get')->willReturn($config);
     $this->api = new Api($this->db, $entities, $configs, $this->keyAuth);
-    $this->credential = (object) ['identity' => 'bot', 'district' => 'test', 'campaign' => 'EV27'];
-    $this->db->insert('calendar_api_scope')->fields(['identity' => 'bot', 'district' => 'test', 'campaign' => 'EV27', 'uid' => 42, 'enabled' => 1])->execute();
+    $this->credential = (object) ['identity' => 'bot', 'district' => 'test'];
+    $this->db->insert('calendar_api_scope')->fields(['identity' => 'bot', 'district' => 'test', 'uid' => 42, 'enabled' => 1])->execute();
   }
 
   private function payload(): array {
-    return ['event_id' => 'missing-event', 'candidate_id' => '123', 'registered' => TRUE, 'district' => 'test', 'campaign' => 'EV27'];
+    return ['event_id' => 'missing-event', 'candidate_id' => '123', 'registered' => TRUE, 'district' => 'test'];
   }
 
   public function testPublicDiscoveryWithoutFeatureFlag(): void {
     $controller = new \Drupal\calendar_api\Controller\ApiController($this->api);
-    $response = $controller->events(Request::create('https://example.test/api/v1/events?district=09&campaign=EV27'));
+    $response = $controller->events(Request::create('https://example.test/api/v1/events?district=09'));
     self::assertSame(200, $response->getStatusCode());
     self::assertSame(['events' => []], json_decode($response->getContent(), TRUE));
   }
@@ -76,6 +76,14 @@ final class ApiTest extends TestCase {
     self::assertSame($first, $this->api->operation(self::ID, $this->credential));
     self::assertSame($first, $this->api->put(self::ID, array_reverse($this->payload(), TRUE), $this->credential));
     self::assertSame(1, (int) $this->db->select('calendar_api_operation')->countQuery()->execute()->fetchField());
+  }
+
+  public function testEarlierOperationCanBeRetriedWithoutCampaign(): void {
+    $result = $this->api->put(self::ID, $this->payload(), $this->credential);
+    $earlier = $this->payload() + ['campaign' => 'EV27'];
+    $this->db->update('calendar_api_operation')->fields(['payload' => json_encode($earlier)])->condition('uuid', self::ID)->execute();
+    self::assertSame($result, $this->api->put(self::ID, $this->payload(), $this->credential));
+    self::assertFalse($this->db->schema()->fieldExists('calendar_api_scope', 'campaign'));
   }
 
   public function testConflictingRetry(): void {
@@ -179,10 +187,7 @@ final class ApiTest extends TestCase {
     self::assertFalse(Policy::open(TRUE, FALSE, TRUE, 200, NULL, 1, 1, 100));
   }
 
-  #[\PHPUnit\Framework\Attributes\DataProvider('campaigns')]
-  public function testConfirmedAttendanceAndCancellation(string $campaign): void {
-    $this->credential->campaign = $campaign;
-    $this->db->update('calendar_api_scope')->fields(['campaign' => $campaign])->condition('identity', 'bot')->execute();
+  public function testConfirmedAttendanceAndCancellation(): void {
     $this->db->insert('calendar_api_event_lock')->fields(['event_id' => 1])->execute();
     $field = function ($value) {
       $f = $this->createMock(\Drupal\Core\Field\FieldItemList::class);
@@ -211,7 +216,7 @@ final class ApiTest extends TestCase {
     $url->method('toString')->willReturn('https://example.test/event/1');
     $event->method('toUrl')->willReturn($url);
     $event->method('get')->willReturnCallback(fn ($name) => match ($name) {
-      'field_calendar_api_campaign' => $field($campaign), 'field_place' => $places,
+      'field_place' => $places,
       'field_calendar_api_enabled' => $field(1), 'field_calendar_api_cancelled' => $field(0),
       'field_event_datetime' => $field('2099-01-01T10:00:00'), default => $field(NULL),
     });
@@ -250,22 +255,22 @@ final class ApiTest extends TestCase {
     $configs = $this->createMock(ConfigFactoryInterface::class);
     $configs->method('get')->willReturn($config);
     $api = new Api($this->db, $manager, $configs, $this->keyAuth);
-    $snapshot = $api->events('test', $campaign);
+    $snapshot = $api->events('test');
     self::assertCount(1, $snapshot);
     $controller = new \Drupal\calendar_api\Controller\ApiController($api);
-    $details = $controller->event(Request::create('https://example.test/api/v1/events/event-uuid?district=test&campaign=' . rawurlencode($campaign)), 'event-uuid');
+    $details = $controller->event(Request::create('https://example.test/api/v1/events/event-uuid?district=test'), 'event-uuid');
     self::assertSame(200, $details->getStatusCode());
     self::assertTrue($snapshot[0]['public']);
+    self::assertArrayNotHasKey('campaign', $snapshot[0]);
     self::assertSame('2099-01-01T12:00:00+02:00', $snapshot[0]['start']);
-    self::assertSame([], $api->events('other', $campaign));
-    self::assertSame([], $api->events('test', 'another-campaign'));
+    self::assertSame([], $api->events('other'));
     $published = FALSE;
-    self::assertSame([], $api->events('test', $campaign));
+    self::assertSame([], $api->events('test'));
     $published = TRUE;
     $viewable = FALSE;
-    self::assertSame([], $api->events('test', $campaign));
+    self::assertSame([], $api->events('test'));
     $viewable = TRUE;
-    $payload = array_replace($this->payload(), ['event_id' => 'event-uuid', 'campaign' => $campaign]);
+    $payload = array_replace($this->payload(), ['event_id' => 'event-uuid']);
     self::assertSame('confirmed', $api->put(self::ID, $payload, $this->credential)['state']);
     // Another UUID setting the same state is also a no-op.
     self::assertSame('confirmed', $api->put('b2435684-b412-4b6a-91ec-000000000002', $payload, $this->credential)['state']);
@@ -287,11 +292,6 @@ final class ApiTest extends TestCase {
     $api->recover();
     self::assertSame('confirmed', $api->operation($crashId, $this->credential)['state']);
     self::assertSame(1, (int) $this->db->select('candidate_registration')->countQuery()->execute()->fetchField());
-  }
-
-  public static function campaigns(): iterable {
-    yield ['EV27'];
-    yield ['municipal-2030'];
   }
 
   public function testRoutesDoNotReplaceEventCreation(): void {
@@ -343,7 +343,7 @@ final class ApiTest extends TestCase {
       $generator, $this->createMock(\Drupal\Core\Path\PathMatcherInterface::class), $configs, $checker,
     );
     foreach (['/api/v1/events', '/api/v1/events/event-id', '/api/v1/candidates/operations/op-id'] as $path) {
-      $request = Request::create('https://example.test' . $path . '?district=09&campaign=EV27');
+      $request = Request::create('https://example.test' . $path . '?district=09');
       $request->attributes->add($matcher->match($path));
       // Match the hosting symptom: original URI has filters but server QUERY_STRING is absent.
       $request->server->remove('QUERY_STRING');
@@ -353,7 +353,7 @@ final class ApiTest extends TestCase {
       );
       $normalizer->onKernelRequestRedirect($event);
       self::assertFalse($event->hasResponse());
-      self::assertSame(['district' => '09', 'campaign' => 'EV27'], $request->query->all());
+      self::assertSame(['district' => '09'], $request->query->all());
     }
   }
 

@@ -4,10 +4,10 @@ Use the calendar administrator's confirmed **staging** base URL, ending in
 `/api/v1`. Public event reads are available when the module is enabled. Participation
 remains separately disabled until configured; test public discovery first.
 
-Configure the bot with `base_url`, `district`, `campaign` (for example `EV27`),
+Configure the bot with `base_url`, `district`,
 and an API key from the existing Drupal **key_auth** module. The service user
 needs `use key authentication`, `use candidate participation api`, and an enabled
-calendar API district/campaign scope. Send `api-key: <key>` over HTTPS on operation
+calendar API area scope. Send `api-key: <key>` over HTTPS on operation
 requests only. Do not send keys in query strings or rely on cookies. Do not follow
 redirects; obtain the canonical base URL instead.
 
@@ -15,8 +15,8 @@ redirects; obtain the canonical base URL instead.
 
 | Method and path (relative to base URL) | Authentication | Successful response |
 |---|---|---|
-| `GET /events?district=…&campaign=…` | None | `200 {"events": [...]}` — complete snapshot, no pagination |
-| `GET /events/{event_id}?district=…&campaign=…` | None | `200 {"event": {...}}` — current details; `404` if unavailable |
+| `GET /events?district=…` | None | `200 {"events": [...]}` — complete snapshot, no pagination |
+| `GET /events/{event_id}?district=…` | None | `200 {"event": {...}}` — current details; `404` if unavailable |
 | `PUT /candidates/operations/{uuid}` | key_auth | `200` terminal result or `202` pending |
 | `GET /candidates/operations/{uuid}` | key_auth | `200` terminal/not-found result or `202` pending |
 
@@ -28,7 +28,10 @@ verify Discord-to-candidate links out of band. Do not match by display name alon
 
 ## Event polling and reminders
 
-An event contains `id`, `title`, `start`, `location`, `url`, `district`, `campaign`,
+All public events in the requested area are included; no campaign opt-in or filter
+is required. `district` selects the configured official-region mapping.
+
+An event contains `id`, `title`, `start`, `location`, `url`, `district`,
 `status` (`scheduled` or `cancelled`), `public`, `registration_open`, and nullable
 `registration_closes`. `public` is always true for returned events. Timestamps
 include timezone offsets; parse them as instants, preserving DST behavior.
@@ -48,15 +51,14 @@ of existing participation may proceed even after closure, cancellation, or a det
 ## Participation writes and recovery
 
 For each new user action, durably store a fresh UUID and the following **exactly
-five fields** before sending the PUT (`Content-Type: application/json`):
+four fields** before sending the PUT (`Content-Type: application/json`):
 
 ```json
 {
   "event_id": "63fa86fe-3fce-4a63-8bbb-d0335802617d",
   "candidate_id": "456",
   "registered": true,
-  "district": "test-district",
-  "campaign": "EV27"
+  "district": "test-district"
 }
 ```
 

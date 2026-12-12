@@ -10,13 +10,17 @@ without authentication, and include only published events viewable anonymously.
 Participation and operation lookup use the existing Drupal `key_auth` module:
 send the dedicated service user's API key in the `api-key` header over HTTPS.
 The user requires `use key authentication`, `use candidate participation api`,
-and an enabled account scope for the configured district/campaign. Query-string keys are not accepted.
+and an enabled account scope for the configured area. Query-string keys are not accepted.
 Invalid credentials return 403; out-of-scope writes/operation lookups return 403.
 Any published calendar candidate is eligible, without candidate district restrictions.
 
 ## Discovery
 
-`GET /events?district=<id>&campaign=EV27`
+All public events in the requested area are eligible. There is no campaign field
+or campaign filter. `district` selects an area through the configured official
+region mapping.
+
+`GET /events?district=<id>`
 
 Return HTTP 200 with a complete, non-paginated snapshot:
 
@@ -24,12 +28,11 @@ Return HTTP 200 with a complete, non-paginated snapshot:
 {
   "events": [{
     "id": "event-123",
-    "title": "Campaign day",
+    "title": "Event day",
     "start": "2027-03-20T10:00:00+02:00",
     "location": "Market square",
     "url": "https://calendar.example/events/123",
     "district": "district-id",
-    "campaign": "EV27",
     "status": "scheduled",
     "public": true,
     "registration_open": true,
@@ -48,7 +51,7 @@ reminders. Absence alone never implies cancellation. Restricted or unpublished e
 published cards on omission from a successful complete snapshot. Failed snapshot
 requests must never be treated as empty snapshots.
 
-`GET /events/{percent-encoded-event-id}?district=<id>&campaign=EV27`
+`GET /events/{percent-encoded-event-id}?district=<id>`
 
 Return `{"event": {...}}` with the same fields. This endpoint supplies live state
 before each registration. Withdrawal of previously confirmed participation may
@@ -61,10 +64,9 @@ proceed through authenticated operations even after public details return 404. R
 ```json
 {
   "event_id": "event-123",
-  "candidate_id": "candidate-456",
+  "candidate_id": "456",
   "registered": true,
-  "district": "district-id",
-  "campaign": "EV27"
+  "district": "district-id"
 }
 ```
 
@@ -86,7 +88,7 @@ Return HTTP 200 for terminal results or 202 for pending:
 {
   "id": "operation-uuid",
   "event_id": "event-123",
-  "candidate_id": "candidate-456",
+  "candidate_id": "456",
   "registered": true,
   "state": "confirmed"
 }
@@ -99,7 +101,7 @@ committed; it is never an optimistic acknowledgement.
 `GET /candidates/operations/{uuid}` returns the same envelope. It must be read-after-write
 consistent. For an unknown operation return HTTP 200 with
 `{"id":"operation-uuid","state":"not_found"}`. A previously accepted operation
-must never become `not_found`. Operation records must outlive the campaign.
+must never become `not_found`. Operation records must be retained for later recovery.
 The bot can retry an unknown request with its original UUID after reauthorisation.
 It never automatically resubmits pending writes in the background.
 

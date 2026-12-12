@@ -79,3 +79,8 @@ function calendar_api_update_10002(): void {
     $schema->dropField('calendar_api_scope', 'campaign');
   }
 }
+
+/** Area parameters now directly identify official region taxonomy codes. */
+function calendar_api_update_10003(): void {
+  \Drupal::configFactory()->getEditable('calendar_api.settings')->clear('district_regions')->save();
+}

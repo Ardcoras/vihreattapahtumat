@@ -5,10 +5,3 @@ calendar_api.settings:
     participation_enabled:
       type: boolean
       label: Enable participation
-    district_regions:
-      type: sequence
-      label: District to official region ID mapping
-      sequence:
-        type: sequence
-        sequence:
-          type: string

@@ -11,8 +11,9 @@ $account = \Drupal::entityTypeManager()->getStorage('user')->load((int) $uid);
 if (!$account || !$account->isActive() || !$account->hasPermission('use key authentication') || !$account->hasPermission('use candidate participation api')) {
   throw new RuntimeException('Select an active key_auth user with the candidate participation API permission.');
 }
-$map = \Drupal::config('calendar_api.settings')->get('district_regions') ?? [];
-if (empty($map[$district])) { throw new RuntimeException('Configure this district region mapping first.'); }
+$regions = \Drupal::entityTypeManager()->getStorage('taxonomy_term')->getQuery()
+  ->accessCheck(FALSE)->condition('vid', 'region')->condition('field_official_id', $district)->execute();
+if (!$regions) { throw new RuntimeException('Unknown official region code; preserve leading zeros, e.g. 09.'); }
 $db = \Drupal::database();
 $existing = $db->select('calendar_api_scope', 'c')->fields('c')->condition('identity', $identity)->execute()->fetchObject();
 if ($existing && ((int) $existing->uid !== (int) $uid || $existing->district !== $district)) {

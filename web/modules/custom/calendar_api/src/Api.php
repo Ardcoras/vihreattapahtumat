@@ -45,11 +45,6 @@ final class Api {
     if ($node->getType() !== 'event') {
       return FALSE;
     }
-    $map = $this->configs->get('calendar_api.settings')->get('district_regions') ?? [];
-    $allowed = array_map('strval', $map[$district] ?? []);
-    if (!$allowed) {
-      return FALSE;
-    }
     foreach ($node->get('field_place') as $reference) {
       $place = $reference->entity;
       if (!$place) { continue; }
@@ -57,7 +52,7 @@ final class Api {
       foreach ([$place, $municipality] as $location) {
         if (!$location || !$location->hasField('field_regions')) { continue; }
         foreach ($location->get('field_regions') as $region) {
-          if ($region->entity && in_array((string) $region->entity->get('field_official_id')->value, $allowed, TRUE)) { return TRUE; }
+          if ($region->entity && (string) $region->entity->get('field_official_id')->value === $district) { return TRUE; }
         }
       }
     }

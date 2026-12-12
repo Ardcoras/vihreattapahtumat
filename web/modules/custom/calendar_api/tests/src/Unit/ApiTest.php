@@ -187,7 +187,10 @@ final class ApiTest extends TestCase {
     self::assertFalse(Policy::open(TRUE, FALSE, TRUE, 200, NULL, 1, 1, 100));
   }
 
-  public function testConfirmedAttendanceAndCancellation(): void {
+  #[\PHPUnit\Framework\Attributes\DataProvider('regionPaths')]
+  public function testConfirmedAttendanceAndCancellation(bool $viaMunicipality): void {
+    $this->credential->district = '09';
+    $this->db->update('calendar_api_scope')->fields(['district' => '09'])->condition('identity', 'bot')->execute();
     $this->db->insert('calendar_api_event_lock')->fields(['event_id' => 1])->execute();
     $field = function ($value) {
       $f = $this->createMock(\Drupal\Core\Field\FieldItemList::class);
@@ -195,12 +198,15 @@ final class ApiTest extends TestCase {
       return $f;
     };
     $region = $this->createMock(\Drupal\taxonomy\TermInterface::class);
-    $region->method('get')->with('field_official_id')->willReturn($field('R1'));
+    $region->method('get')->with('field_official_id')->willReturn($field('09'));
     $regions = $this->createMock(\Drupal\Core\Field\FieldItemList::class);
     $regions->method('getIterator')->willReturnCallback(fn () => new \ArrayIterator([(object) ['entity' => $region]]));
     $place = $this->createMock(\Drupal\taxonomy\TermInterface::class);
-    $place->method('hasField')->willReturnCallback(fn ($name) => $name === 'field_regions');
-    $place->method('get')->with('field_regions')->willReturn($regions);
+    $municipality = $this->createMock(\Drupal\taxonomy\TermInterface::class);
+    $municipality->method('hasField')->willReturnCallback(fn ($name) => $name === 'field_regions');
+    $municipality->method('get')->with('field_regions')->willReturn($regions);
+    $place->method('hasField')->willReturnCallback(fn ($name) => $viaMunicipality ? $name === 'field_municipality' : $name === 'field_regions');
+    $place->method('get')->willReturnCallback(fn ($name) => $name === 'field_municipality' ? $field($municipality) : $regions);
     $places = $this->createMock(\Drupal\Core\Field\FieldItemList::class);
     $places->method('getIterator')->willReturnCallback(fn () => new \ArrayIterator([(object) ['entity' => $place]]));
     $event = $this->createMock(\Drupal\node\NodeInterface::class);
@@ -251,26 +257,28 @@ final class ApiTest extends TestCase {
     $manager = $this->createMock(EntityTypeManagerInterface::class);
     $manager->method('getStorage')->willReturnMap([['node', $nodes], ['user', $nodes], ['candidate_registration', $registrations]]);
     $config = $this->createMock(ImmutableConfig::class);
-    $config->method('get')->willReturnMap([['participation_enabled', TRUE], ['district_regions', ['test' => ['R1']]]]);
+    $config->method('get')->willReturnMap([['participation_enabled', TRUE]]);
     $configs = $this->createMock(ConfigFactoryInterface::class);
     $configs->method('get')->willReturn($config);
     $api = new Api($this->db, $manager, $configs, $this->keyAuth);
-    $snapshot = $api->events('test');
+    $snapshot = $api->events('09');
     self::assertCount(1, $snapshot);
     $controller = new \Drupal\calendar_api\Controller\ApiController($api);
-    $details = $controller->event(Request::create('https://example.test/api/v1/events/event-uuid?district=test'), 'event-uuid');
+    $details = $controller->event(Request::create('https://example.test/api/v1/events/event-uuid?district=09'), 'event-uuid');
     self::assertSame(200, $details->getStatusCode());
     self::assertTrue($snapshot[0]['public']);
     self::assertArrayNotHasKey('campaign', $snapshot[0]);
     self::assertSame('2099-01-01T12:00:00+02:00', $snapshot[0]['start']);
     self::assertSame([], $api->events('other'));
+    self::assertSame([], $api->events('9')); // Codes are strings; leading zeros matter.
+    self::assertSame('09', $snapshot[0]['district']);
     $published = FALSE;
-    self::assertSame([], $api->events('test'));
+    self::assertSame([], $api->events('09'));
     $published = TRUE;
     $viewable = FALSE;
-    self::assertSame([], $api->events('test'));
+    self::assertSame([], $api->events('09'));
     $viewable = TRUE;
-    $payload = array_replace($this->payload(), ['event_id' => 'event-uuid']);
+    $payload = array_replace($this->payload(), ['event_id' => 'event-uuid', 'district' => '09']);
     self::assertSame('confirmed', $api->put(self::ID, $payload, $this->credential)['state']);
     // Another UUID setting the same state is also a no-op.
     self::assertSame('confirmed', $api->put('b2435684-b412-4b6a-91ec-000000000002', $payload, $this->credential)['state']);
@@ -292,6 +300,11 @@ final class ApiTest extends TestCase {
     $api->recover();
     self::assertSame('confirmed', $api->operation($crashId, $this->credential)['state']);
     self::assertSame(1, (int) $this->db->select('candidate_registration')->countQuery()->execute()->fetchField());
+  }
+
+  public static function regionPaths(): iterable {
+    yield 'direct place region' => [FALSE];
+    yield 'municipality region' => [TRUE];
   }
 
   public function testRoutesDoNotReplaceEventCreation(): void {

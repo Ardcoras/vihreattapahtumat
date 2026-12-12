@@ -31,13 +31,13 @@ On staging only:
 
 ```sh
 vendor/bin/drush en calendar_api -y
-vendor/bin/drush cset calendar_api.settings district_regions '{"test-district":["2"]}' --input-format=json -y
 vendor/bin/drush php:script scripts/calendar_api_candidates.drush.php > candidates.csv
 ```
 
-Mapping values are **official region IDs**, not taxonomy term IDs. Event places
-and their municipalities supply region membership; unmapped districts return an
-empty snapshot. All public events in the mapped area are eligible; no opt-in field is required.
+`district` is the region taxonomy term's **`field_official_id` code**, not its
+Drupal taxonomy term ID. For example, use `district=09`, preserving leading zeros.
+Event places and their municipalities supply region membership directly. No mapping
+configuration is needed. All public events in the area are eligible.
 Cancelled events remain published to advertise cancellation. Unpublishing or
 removing anonymous view access removes them from discovery entirely. Registration
 is enabled by default until start, optionally limited by a
@@ -81,8 +81,8 @@ should be enabled as part of this test rollout.
 
 ## Wire contract and bot adapter
 
-- `GET /events?district=test-district`: complete `{"events": [...]}`.
-- `GET /events/{event-uuid}?district=test-district`: `{"event": {...}}`.
+- `GET /events?district=09`: complete `{"events": [...]}`.
+- `GET /events/{event-uuid}?district=09`: `{"event": {...}}`.
 - `PUT /candidates/operations/{uuid}`: authenticated JSON with string `event_id`, string numeric
   `candidate_id`, boolean `registered`, string `district`.
 - `GET /candidates/operations/{uuid}`: authenticated durable result, or HTTP 200
@@ -90,7 +90,7 @@ should be enabled as part of this test rollout.
 
 Events use node UUIDs, offset-bearing Helsinki timestamps (including DST), HTTPS
 canonical URLs, title/location and contract fields. `public` is always true.
-Private/unpublished detail requests return 404. The district filter selects the configured geographical region mapping. Responses use `no-store` to prevent stale
+Private/unpublished detail requests return 404. The district filter matches the official region code directly. Responses use `no-store` to prevent stale
 public copies or cross-credential operation caching. New metadata fields are
 editable on the event form. All anonymously viewable events in the requested area are included.
 

@@ -17,10 +17,10 @@ Any published calendar candidate is eligible, without candidate district restric
 ## Discovery
 
 All public events in the requested area are eligible. There is no campaign field
-or campaign filter. `district` selects an area through the configured official
-region mapping.
+or campaign filter. `district` is the region taxonomy's `field_official_id` code, e.g. `09`,
+preserving leading zeros. It is not the taxonomy term ID; no mapping is required.
 
-`GET /events?district=<id>`
+`GET /events?district=09`
 
 Return HTTP 200 with a complete, non-paginated snapshot:
 
@@ -32,7 +32,7 @@ Return HTTP 200 with a complete, non-paginated snapshot:
     "start": "2027-03-20T10:00:00+02:00",
     "location": "Market square",
     "url": "https://calendar.example/events/123",
-    "district": "district-id",
+    "district": "09",
     "status": "scheduled",
     "public": true,
     "registration_open": true,
@@ -51,7 +51,7 @@ reminders. Absence alone never implies cancellation. Restricted or unpublished e
 published cards on omission from a successful complete snapshot. Failed snapshot
 requests must never be treated as empty snapshots.
 
-`GET /events/{percent-encoded-event-id}?district=<id>`
+`GET /events/{percent-encoded-event-id}?district=09`
 
 Return `{"event": {...}}` with the same fields. This endpoint supplies live state
 before each registration. Withdrawal of previously confirmed participation may
@@ -66,7 +66,7 @@ proceed through authenticated operations even after public details return 404. R
   "event_id": "event-123",
   "candidate_id": "456",
   "registered": true,
-  "district": "district-id"
+  "district": "09"
 }
 ```
 

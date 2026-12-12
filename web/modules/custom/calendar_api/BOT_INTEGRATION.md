@@ -29,7 +29,8 @@ verify Discord-to-candidate links out of band. Do not match by display name alon
 ## Event polling and reminders
 
 All public events in the requested area are included; no campaign opt-in or filter
-is required. `district` selects the configured official-region mapping.
+is required. `district` is the region taxonomy `field_official_id` code (e.g. `09`),
+preserving leading zeros. Do not send the taxonomy term ID; no mapping is required.
 
 An event contains `id`, `title`, `start`, `location`, `url`, `district`,
 `status` (`scheduled` or `cancelled`), `public`, `registration_open`, and nullable
@@ -58,7 +59,7 @@ four fields** before sending the PUT (`Content-Type: application/json`):
   "event_id": "63fa86fe-3fce-4a63-8bbb-d0335802617d",
   "candidate_id": "456",
   "registered": true,
-  "district": "test-district"
+  "district": "09"
 }
 ```
 

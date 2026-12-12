@@ -57,3 +57,19 @@ function calendar_api_entity_predelete(EntityInterface $entity): void {
     \Drupal::service('calendar_api.api')->lockEvent((int) $entity->id());
   }
 }
+
+/**
+ * Implements hook_form_BASE_FORM_ID_alter() for node_form.
+ *
+ * Drupal does not apply new-field defaults when loading existing entities. The
+ * boolean widget otherwise renders an absent value unchecked and saves zero.
+ */
+function calendar_api_form_node_form_alter(array &$form, \Drupal\Core\Form\FormStateInterface $form_state, string $form_id): void {
+  $event = $form_state->getFormObject()->getEntity();
+  if (!$event instanceof NodeInterface || $event->getType() !== 'event' || !$event->hasField('field_calendar_api_enabled')) {
+    return;
+  }
+  if ($event->get('field_calendar_api_enabled')->isEmpty() && isset($form['field_calendar_api_enabled']['widget']['value'])) {
+    $form['field_calendar_api_enabled']['widget']['value']['#default_value'] = TRUE;
+  }
+}

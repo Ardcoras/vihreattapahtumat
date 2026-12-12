@@ -6,3 +6,4 @@ foreach (['redirect' => '/web/modules/contrib/redirect/src', 'path_alias' => '/w
 }
 require_once $root . '/web/core/lib/Drupal.php';
 require_once dirname(__DIR__) . '/calendar_api.install';
+require_once dirname(__DIR__) . '/calendar_api.module';

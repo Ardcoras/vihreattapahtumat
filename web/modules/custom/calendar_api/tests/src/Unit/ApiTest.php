@@ -177,6 +177,30 @@ final class ApiTest extends TestCase {
     self::assertSame('failed', $this->api->operation(self::ID, $this->credential)['state']);
   }
 
+  #[\PHPUnit\Framework\Attributes\DataProvider('registrationFieldValues')]
+  public function testExistingEventCheckboxDefault(mixed $value, bool $expected): void {
+    $field = $this->createMock(\Drupal\Core\Field\FieldItemListInterface::class);
+    $field->method('isEmpty')->willReturn($value === NULL);
+    $event = $this->createMock(\Drupal\node\NodeInterface::class);
+    $event->method('getType')->willReturn('event');
+    $event->method('hasField')->with('field_calendar_api_enabled')->willReturn(TRUE);
+    $event->method('get')->with('field_calendar_api_enabled')->willReturn($field);
+    $eventForm = $this->createMock(\Drupal\Core\Entity\EntityFormInterface::class);
+    $eventForm->method('getEntity')->willReturn($event);
+    $state = $this->createMock(\Drupal\Core\Form\FormStateInterface::class);
+    $state->method('getFormObject')->willReturn($eventForm);
+    $form = ['field_calendar_api_enabled' => ['widget' => ['value' => ['#default_value' => (bool) $value]]]];
+    calendar_api_form_node_form_alter($form, $state, 'node_event_edit_form');
+    self::assertSame($expected, $form['field_calendar_api_enabled']['widget']['value']['#default_value']);
+  }
+
+  public static function registrationFieldValues(): iterable {
+    yield 'existing event without a stored value' => [NULL, TRUE];
+    yield 'explicit disabled integer' => [0, FALSE];
+    yield 'explicit disabled string' => ['0', FALSE];
+    yield 'explicit enabled' => [1, TRUE];
+  }
+
   public function testRegistrationPolicy(): void {
     self::assertTrue(Policy::open(TRUE, FALSE, TRUE, 200, NULL, 0, 100, 100));
     self::assertFalse(Policy::open(FALSE, FALSE, TRUE, 200, NULL, 0, 0, 100));
@@ -221,11 +245,12 @@ final class ApiTest extends TestCase {
     $url = $this->createMock(\Drupal\Core\Url::class);
     $url->method('toString')->willReturn('https://example.test/event/1');
     $event->method('toUrl')->willReturn($url);
-    $event->method('get')->willReturnCallback(fn ($name) => match ($name) {
+    $enabled = 1;
+    $event->method('get')->willReturnCallback(function ($name) use ($field, $places, &$enabled) { return match ($name) {
       'field_place' => $places,
-      'field_calendar_api_enabled' => $field(1), 'field_calendar_api_cancelled' => $field(0),
+      'field_calendar_api_enabled' => $field($enabled), 'field_calendar_api_cancelled' => $field(0),
       'field_event_datetime' => $field('2099-01-01T10:00:00'), default => $field(NULL),
-    });
+    }; });
     $candidate = $this->createMock(\Drupal\node\NodeInterface::class);
     $candidate->method('id')->willReturn(123);
     $candidate->method('getType')->willReturn('candidate');
@@ -261,6 +286,13 @@ final class ApiTest extends TestCase {
     $configs = $this->createMock(ConfigFactoryInterface::class);
     $configs->method('get')->willReturn($config);
     $api = new Api($this->db, $manager, $configs, $this->keyAuth);
+    $enabled = NULL; // Older events have no stored field value.
+    self::assertTrue($api->registrationOpen($event));
+    $enabled = 0;
+    self::assertFalse($api->registrationOpen($event));
+    $enabled = '0';
+    self::assertFalse($api->registrationOpen($event));
+    $enabled = 1;
     $snapshot = $api->events('09');
     self::assertCount(1, $snapshot);
     $controller = new \Drupal\calendar_api\Controller\ApiController($api);

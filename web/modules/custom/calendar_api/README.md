@@ -41,7 +41,10 @@ configuration is needed. All public events in the area are eligible.
 Cancelled events remain published to advertise cancellation. Unpublishing or
 removing anonymous view access removes them from discovery entirely. Registration
 is enabled by default until start, optionally limited by a
-positive capacity or an earlier UTC-stored deadline. Attendance withdrawal remains
+positive capacity or an earlier UTC-stored deadline. Older events without a stored
+registration-enabled value are treated as enabled, and their edit-form checkbox
+starts checked. An explicitly saved disabled value is preserved; this change does
+not bulk-enable events previously saved with the checkbox off. Attendance withdrawal remains
 possible after closure/cancellation/unpublication while still within scope.
 
 Create a dedicated active Drupal service user. Grant `use key authentication` and

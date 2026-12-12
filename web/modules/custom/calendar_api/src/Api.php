@@ -20,12 +20,6 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 final class Api {
   public function __construct(private readonly Connection $db, private readonly EntityTypeManagerInterface $entities, private readonly ConfigFactoryInterface $configs, private readonly AuthenticationProviderInterface $keyAuth) {}
 
-  public function requireDiscovery(): void {
-    if (!$this->configs->get('calendar_api.settings')->get('discovery_enabled')) {
-      throw new NotFoundHttpException();
-    }
-  }
-
   public function authenticate(Request $request): object {
     if (!$request->isSecure()) {
       throw new AccessDeniedHttpException('HTTPS required.');

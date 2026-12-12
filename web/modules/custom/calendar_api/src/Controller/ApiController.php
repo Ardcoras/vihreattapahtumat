@@ -19,13 +19,11 @@ final class ApiController implements ContainerInjectionInterface {
   }
 
   public function events(Request $request): JsonResponse {
-    $this->api->requireDiscovery();
     [$district, $campaign] = $this->scope($request);
     return $this->response(['events' => $this->api->events($district, $campaign)]);
   }
 
   public function event(Request $request, string $id): JsonResponse {
-    $this->api->requireDiscovery();
     [$district, $campaign] = $this->scope($request);
     return $this->response(['event' => $this->api->event($id, $district, $campaign)]);
   }

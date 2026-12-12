@@ -1,7 +1,10 @@
 # Calendar events and candidate API
 
-Module enablement is included in exported configuration. Discovery and participation
-are separately disabled by default. Public discovery needs no authentication.
+Bot implementers: see [BOT_INTEGRATION.md](BOT_INTEGRATION.md) for the short client guide.
+
+Module enablement is included in exported configuration. Public event discovery
+is available whenever the module is enabled and needs no authentication.
+Participation remains disabled by default.
 Protected operation routes use Drupal's `key_auth` authentication provider and
 require `use candidate participation api` in addition to `use key authentication`.
 The caller must supply its key_auth API key in the `api-key` header over HTTPS.
@@ -29,7 +32,6 @@ On staging only:
 ```sh
 vendor/bin/drush en calendar_api -y
 vendor/bin/drush cset calendar_api.settings district_regions '{"test-district":["2"]}' --input-format=json -y
-vendor/bin/drush cset calendar_api.settings discovery_enabled true -y
 vendor/bin/drush php:script scripts/calendar_api_candidates.drush.php > candidates.csv
 ```
 

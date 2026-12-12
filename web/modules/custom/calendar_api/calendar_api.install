@@ -67,3 +67,8 @@ function calendar_api_requirements(string $phase): array {
   return ['calendar_api_candidates' => ['title' => 'Calendar API candidate configuration', 'value' => $valid ? 'Available' : 'Missing',
     'description' => 'Preserve the candidate bundle and maintainer field from the live baseline before enabling the calendar API.', 'severity' => $valid ? REQUIREMENT_OK : REQUIREMENT_ERROR]];
 }
+
+/** Remove the obsolete public discovery switch from installed configuration. */
+function calendar_api_update_10001(): void {
+  \Drupal::configFactory()->getEditable('calendar_api.settings')->clear('discovery_enabled')->save();
+}

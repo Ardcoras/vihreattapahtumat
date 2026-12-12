@@ -34,6 +34,7 @@ final class ApiTest extends TestCase {
     $query = $this->createMock(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
+    $query->method('sort')->willReturnSelf();
     $query->method('execute')->willReturn([]);
     $this->account = $this->createMock(\Drupal\user\UserInterface::class);
     $this->account->method('id')->willReturn(42);
@@ -44,10 +45,11 @@ final class ApiTest extends TestCase {
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->willReturn($this->account);
     $storage->method('getQuery')->willReturn($query);
+    $storage->method('loadMultiple')->willReturn([]);
     $entities = $this->createMock(EntityTypeManagerInterface::class);
     $entities->method('getStorage')->willReturn($storage);
     $config = $this->createMock(ImmutableConfig::class);
-    $config->method('get')->willReturnMap([['participation_enabled', TRUE], ['discovery_enabled', TRUE]]);
+    $config->method('get')->willReturnMap([['participation_enabled', TRUE]]);
     $configs = $this->createMock(ConfigFactoryInterface::class);
     $configs->method('get')->willReturn($config);
     $this->api = new Api($this->db, $entities, $configs, $this->keyAuth);
@@ -57,6 +59,13 @@ final class ApiTest extends TestCase {
 
   private function payload(): array {
     return ['event_id' => 'missing-event', 'candidate_id' => '123', 'registered' => TRUE, 'district' => 'test', 'campaign' => 'EV27'];
+  }
+
+  public function testPublicDiscoveryWithoutFeatureFlag(): void {
+    $controller = new \Drupal\calendar_api\Controller\ApiController($this->api);
+    $response = $controller->events(Request::create('https://example.test/api/v1/events?district=09&campaign=EV27'));
+    self::assertSame(200, $response->getStatusCode());
+    self::assertSame(['events' => []], json_decode($response->getContent(), TRUE));
   }
 
   public function testDurableFailureAndRetry(): void {
@@ -243,6 +252,9 @@ final class ApiTest extends TestCase {
     $api = new Api($this->db, $manager, $configs, $this->keyAuth);
     $snapshot = $api->events('test', $campaign);
     self::assertCount(1, $snapshot);
+    $controller = new \Drupal\calendar_api\Controller\ApiController($api);
+    $details = $controller->event(Request::create('https://example.test/api/v1/events/event-uuid?district=test&campaign=' . rawurlencode($campaign)), 'event-uuid');
+    self::assertSame(200, $details->getStatusCode());
     self::assertTrue($snapshot[0]['public']);
     self::assertSame('2099-01-01T12:00:00+02:00', $snapshot[0]['start']);
     self::assertSame([], $api->events('other', $campaign));
@@ -305,6 +317,43 @@ final class ApiTest extends TestCase {
     foreach ([['GET', '/api/v1/events', 'calendar_api.events'], ['POST', '/api/v1/events', 'vihreattapahtumat_api.create_events'], ['GET', '/api/v1/events/event-id', 'calendar_api.event'], ['PUT', '/api/v1/candidates/operations/op-id', 'calendar_api.put_operation'], ['GET', '/api/v1/candidates/operations/op-id', 'calendar_api.operation']] as [$method, $path, $expected]) {
       $context->setMethod($method);
       self::assertSame($expected, $matcher->match($path)['_route']);
+    }
+  }
+
+  public function testApiRoutesBypassRedirectNormalizer(): void {
+    $definitions = \Symfony\Component\Yaml\Yaml::parseFile(dirname(__DIR__, 3) . '/calendar_api.routing.yml');
+    $routes = new \Symfony\Component\Routing\RouteCollection();
+    foreach ($definitions as $name => $definition) {
+      $route = new \Symfony\Component\Routing\Route($definition['path'], $definition['defaults']);
+      $route->setMethods($definition['methods']);
+      $routes->add($name, $route);
+    }
+    $context = new \Symfony\Component\Routing\RequestContext();
+    $context->setMethod('GET');
+    $matcher = new \Symfony\Component\Routing\Matcher\UrlMatcher($routes, $context);
+    $config = $this->createMock(ImmutableConfig::class);
+    $config->method('get')->with('route_normalizer_enabled')->willReturn(TRUE);
+    $configs = $this->createMock(ConfigFactoryInterface::class);
+    $configs->method('get')->with('redirect.settings')->willReturn($config);
+    $generator = $this->createMock(\Drupal\Core\Routing\UrlGeneratorInterface::class);
+    $generator->expects(self::never())->method('generateFromRoute');
+    $checker = $this->createMock(\Drupal\redirect\RedirectChecker::class);
+    $checker->expects(self::never())->method('canRedirect');
+    $normalizer = new \Drupal\redirect\EventSubscriber\RouteNormalizerRequestSubscriber(
+      $generator, $this->createMock(\Drupal\Core\Path\PathMatcherInterface::class), $configs, $checker,
+    );
+    foreach (['/api/v1/events', '/api/v1/events/event-id', '/api/v1/candidates/operations/op-id'] as $path) {
+      $request = Request::create('https://example.test' . $path . '?district=09&campaign=EV27');
+      $request->attributes->add($matcher->match($path));
+      // Match the hosting symptom: original URI has filters but server QUERY_STRING is absent.
+      $request->server->remove('QUERY_STRING');
+      $event = new \Symfony\Component\HttpKernel\Event\RequestEvent(
+        $this->createMock(\Symfony\Component\HttpKernel\HttpKernelInterface::class), $request,
+        \Symfony\Component\HttpKernel\HttpKernelInterface::MAIN_REQUEST,
+      );
+      $normalizer->onKernelRequestRedirect($event);
+      self::assertFalse($event->hasResponse());
+      self::assertSame(['district' => '09', 'campaign' => 'EV27'], $request->query->all());
     }
   }
 

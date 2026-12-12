@@ -1,28 +1,29 @@
 calendar_api.events:
   path: '/api/v1/events'
   defaults:
+    _disable_route_normalizer: TRUE
     _controller: '\Drupal\calendar_api\Controller\ApiController::events'
   methods: [GET]
   requirements:
     _access: 'TRUE'
   options:
     no_cache: TRUE
-    _disable_route_normalizer: TRUE
 
 calendar_api.event:
   path: '/api/v1/events/{id}'
   defaults:
+    _disable_route_normalizer: TRUE
     _controller: '\Drupal\calendar_api\Controller\ApiController::event'
   methods: [GET]
   requirements:
     _access: 'TRUE'
   options:
     no_cache: TRUE
-    _disable_route_normalizer: TRUE
 
 calendar_api.put_operation:
   path: '/api/v1/candidates/operations/{uuid}'
   defaults:
+    _disable_route_normalizer: TRUE
     _controller: '\Drupal\calendar_api\Controller\ApiController::putOperation'
   methods: [PUT]
   requirements:
@@ -30,11 +31,11 @@ calendar_api.put_operation:
   options:
     _auth: ['key_auth']
     no_cache: TRUE
-    _disable_route_normalizer: TRUE
 
 calendar_api.operation:
   path: '/api/v1/candidates/operations/{uuid}'
   defaults:
+    _disable_route_normalizer: TRUE
     _controller: '\Drupal\calendar_api\Controller\ApiController::operation'
   methods: [GET]
   requirements:
@@ -42,5 +43,4 @@ calendar_api.operation:
   options:
     _auth: ['key_auth']
     no_cache: TRUE
-    _disable_route_normalizer: TRUE
 

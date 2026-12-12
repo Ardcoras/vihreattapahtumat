@@ -1,7 +1,8 @@
 # Calendar events and candidate API contract
 
-The calendar implementation lives in `web/modules/custom/calendar_api` and remains disabled
-by default. Production integration is not enabled. See that module's README for
+The calendar implementation lives in `web/modules/custom/calendar_api`. Public
+event reads are available whenever the module is enabled; participation is disabled
+by default. See that module's README for
 staging configuration and known verification limits.
 
 Endpoints are relative to `/api/v1`. Event discovery and detail are public,
@@ -110,6 +111,6 @@ history, not a separate authoritative attendance list.
 
 Implement and test these endpoints in the calendar repository. Verify filters,
 credential scope, candidate identifiers, deadline/capacity handling, atomic
-idempotency and request status recovery in staging. Enable calendar discovery first,
-then participant registration using the separate configuration flags. Do not point
+idempotency and request status recovery in staging. Test public discovery first,
+then enable participant registration with `participation_enabled`. Do not point
 the adapter at an assumed participant endpoint on the production calendar.

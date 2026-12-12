@@ -1,0 +1,59 @@
+<?php
+
+/** @file Calendar API integration lifecycle and shared registration safeguards. */
+
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\candidate_registration\CandidateRegistrationInterface;
+use Drupal\node\NodeInterface;
+
+function calendar_api_cron(): void {
+  \Drupal::service('calendar_api.api')->recover();
+}
+
+function calendar_api_node_insert(NodeInterface $node): void {
+  if ($node->getType() === 'event') {
+    \Drupal::database()->insert('calendar_api_event_lock')->fields(['event_id' => $node->id()])->execute();
+  }
+}
+
+/** Serializes registration writes within the entity storage transaction. */
+function calendar_api_entity_presave(EntityInterface $entity): void {
+  if ($entity instanceof NodeInterface && $entity->getType() === 'event' && !$entity->isNew()) {
+    \Drupal::service('calendar_api.api')->lockEvent((int) $entity->id());
+  }
+  if ($entity instanceof NodeInterface && $entity->getType() === 'event' && $entity->hasField('field_calendar_api_campaign') && !$entity->get('field_calendar_api_campaign')->isEmpty()) {
+    if (mb_strlen($entity->label()) > 256 || $entity->get('field_event_datetime')->isEmpty()) {
+      throw new \Drupal\Core\Entity\EntityStorageException('Campaign events require a start time and a title of at most 256 characters.');
+    }
+    if (mb_strlen(\Drupal::service('calendar_api.api')->location($entity)) > 1000) {
+      throw new \Drupal\Core\Entity\EntityStorageException('Campaign event location exceeds 1000 characters.');
+    }
+    $capacity = $entity->get('field_calendar_api_capacity')->value;
+    if ($capacity !== NULL && $capacity !== '' && (int) $capacity < 1) {
+      throw new \Drupal\Core\Entity\EntityStorageException('Capacity must be positive or empty.');
+    }
+  }
+  if (!$entity instanceof CandidateRegistrationInterface) { return; }
+  $event = $entity->get('event')->entity;
+  if (!$event) { throw new \Drupal\Core\Entity\EntityStorageException('Unknown registration event.'); }
+  $api = \Drupal::service('calendar_api.api');
+  $api->lockEvent((int) $event->id());
+  $storage = \Drupal::entityTypeManager()->getStorage('node');
+  $storage->resetCache([$event->id()]);
+  $event = $storage->load($event->id());
+  if ($entity->isNew() && !$event->get('field_calendar_api_campaign')->isEmpty()) {
+    $candidate = $entity->get('candidate')->entity;
+    if (!$candidate instanceof NodeInterface || $candidate->getType() !== 'candidate' || !$candidate->isPublished() || !$api->registrationOpen($event)) {
+      throw new \Drupal\Core\Entity\EntityStorageException('Candidate is ineligible or registration is closed.');
+    }
+  }
+}
+
+function calendar_api_entity_predelete(EntityInterface $entity): void {
+  if ($entity instanceof CandidateRegistrationInterface) {
+    \Drupal::service('calendar_api.api')->lockEvent((int) $entity->get('event')->target_id);
+  }
+  elseif ($entity instanceof NodeInterface && $entity->getType() === 'event') {
+    \Drupal::service('calendar_api.api')->lockEvent((int) $entity->id());
+  }
+}

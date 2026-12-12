@@ -3,6 +3,7 @@ _core:
 module:
   breakpoint: 0
   block: 0
+  calendar_api: 0
   candidate_registration: 0
   ckeditor5: 0
   config: 0

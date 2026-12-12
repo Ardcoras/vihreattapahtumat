@@ -1,0 +1,4 @@
+use candidate participation api:
+  title: 'Use candidate participation API'
+  description: 'Manage participation and read operation results within an explicitly assigned scope.'
+  restrict access: true

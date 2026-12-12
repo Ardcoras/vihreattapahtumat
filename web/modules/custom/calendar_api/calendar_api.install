@@ -1,0 +1,69 @@
+<?php
+
+/** @file Installs isolated Calendar API storage and opt-in event fields. */
+
+function calendar_api_schema(): array {
+  $string = ['type' => 'varchar', 'length' => 100, 'not null' => TRUE];
+  $text = ['type' => 'text', 'size' => 'big', 'not null' => TRUE];
+  $integer = ['type' => 'int', 'not null' => TRUE, 'default' => 0];
+  return [
+    'calendar_api_scope' => [
+      'fields' => ['identity' => $string, 'uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE], 'district' => $string, 'campaign' => $string, 'enabled' => $integer],
+      'primary key' => ['identity'],
+      'unique keys' => ['account' => ['uid']],
+    ],
+    'calendar_api_operation' => [
+      'fields' => ['uuid' => ['type' => 'varchar', 'length' => 36, 'not null' => TRUE], 'identity' => $string, 'payload' => $text, 'result' => $text, 'state' => $string, 'created' => $integer, 'changed' => $integer],
+      'primary key' => ['uuid'],
+      'indexes' => ['pending' => ['state', 'changed']],
+    ],
+    'calendar_api_event_lock' => [
+      'fields' => ['event_id' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE]],
+      'primary key' => ['event_id'],
+    ],
+  ];
+}
+
+function calendar_api_install(): void {
+  $db = \Drupal::database();
+  // Refuse ambiguous attendance data rather than silently discarding records.
+  $duplicates = $db->select('candidate_registration', 'r');
+  $duplicates->fields('r', ['event', 'candidate']);
+  $duplicates->addExpression('COUNT(*)', 'n');
+  $duplicates->groupBy('event')->groupBy('candidate')->having('COUNT(*) > 1');
+  if ($duplicates->execute()->fetch()) {
+    throw new \RuntimeException('Resolve duplicate event/candidate registrations before enabling the calendar API.');
+  }
+  if (!$db->schema()->indexExists('candidate_registration', 'calendar_api_event_candidate')) {
+    $db->schema()->addUniqueKey('candidate_registration', 'calendar_api_event_candidate', ['event', 'candidate']);
+  }
+  foreach (\Drupal::entityTypeManager()->getStorage('node')->getQuery()->accessCheck(FALSE)->condition('type', 'event')->execute() as $id) {
+    $db->insert('calendar_api_event_lock')->fields(['event_id' => $id])->execute();
+  }
+  $definitions = [
+    'field_calendar_api_campaign' => ['string', 'Campaign', [], []],
+    'field_calendar_api_cancelled' => ['boolean', 'Event cancelled', [], [['value' => 0]]],
+    'field_calendar_api_enabled' => ['boolean', 'Registration enabled', [], [['value' => 1]]],
+    'field_calendar_api_capacity' => ['integer', 'Candidate capacity (empty = unlimited)', ['min' => 1], []],
+    'field_calendar_api_deadline' => ['datetime', 'Registration deadline', ['datetime_type' => 'datetime'], []],
+  ];
+  foreach ($definitions as $name => [$type, $label, $settings, $default]) {
+    if (!\Drupal\field\Entity\FieldStorageConfig::loadByName('node', $name)) {
+      \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => $name, 'entity_type' => 'node', 'type' => $type, 'settings' => $settings])->save();
+    }
+    if (!\Drupal\field\Entity\FieldConfig::loadByName('node', 'event', $name)) {
+      \Drupal\field\Entity\FieldConfig::create(['field_name' => $name, 'entity_type' => 'node', 'bundle' => 'event', 'label' => $label, 'default_value' => $default])->save();
+    }
+    $display = \Drupal::service('entity_display.repository')->getFormDisplay('node', 'event');
+    $display->setComponent($name, ['type' => match ($type) {'boolean' => 'boolean_checkbox', 'integer' => 'number', 'datetime' => 'datetime_default', default => 'string_textfield'}])->save();
+  }
+}
+
+/** Refuse installation against the incomplete local candidate config deletion. */
+function calendar_api_requirements(string $phase): array {
+  if ($phase !== 'install') { return []; }
+  $valid = \Drupal::entityTypeManager()->getStorage('node_type')->load('candidate')
+    && isset(\Drupal::service('entity_field.manager')->getFieldDefinitions('node', 'candidate')['field_candidate_maintainers']);
+  return ['calendar_api_candidates' => ['title' => 'Calendar API candidate configuration', 'value' => $valid ? 'Available' : 'Missing',
+    'description' => 'Preserve the candidate bundle and maintainer field from the live baseline before enabling the calendar API.', 'severity' => $valid ? REQUIREMENT_OK : REQUIREMENT_ERROR]];
+}

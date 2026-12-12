@@ -1,0 +1,12 @@
+name: Calendar events and candidate API
+type: module
+description: Public campaign discovery and durable candidate participation operations.
+core_version_requirement: ^11
+package: Custom
+dependencies:
+  - candidate_registration:candidate_registration
+  - drupal:field
+  - drupal:datetime
+  - drupal:node
+  - drupal:taxonomy
+  - key_auth:key_auth

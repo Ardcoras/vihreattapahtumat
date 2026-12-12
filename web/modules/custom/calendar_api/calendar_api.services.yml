@@ -1,0 +1,4 @@
+services:
+  calendar_api.api:
+    class: Drupal\calendar_api\Api
+    arguments: ['@database', '@entity_type.manager', '@config.factory', '@key_auth.authentication.key_auth']

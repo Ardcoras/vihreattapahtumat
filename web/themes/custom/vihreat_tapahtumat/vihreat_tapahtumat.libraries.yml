@@ -33,3 +33,8 @@ place-detail:
   css:
     theme:
       css/place-detail.css: {}
+
+association-help:
+  css:
+    theme:
+      css/components/association-help.css: {}

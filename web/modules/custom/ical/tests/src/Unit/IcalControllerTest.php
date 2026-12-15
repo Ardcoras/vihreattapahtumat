@@ -11,7 +11,9 @@ use Drupal\Core\Entity\Query\ConditionInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Entity\Query\QueryException;
 use Drupal\Core\Entity\Query\Sql\Condition;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Url;
 use Drupal\ical\Controller\IcalController;
 use Drupal\node\Entity\Node;
@@ -38,29 +40,36 @@ class IcalControllerTest extends TestCase {
       $conditions->condition($field, $value, $operator);
       return $query;
     });
-    $query->method('accessCheck')->willReturnSelf();
+    $query->expects(self::once())->method('accessCheck')->with(TRUE)->willReturnSelf();
+    $query->expects(self::once())->method('addMetaData')
+      ->with('account', self::isInstanceOf(AnonymousUserSession::class))->willReturnSelf();
     $query->method('orConditionGroup')->willReturnCallback(fn () => new Condition('OR', $query));
 
     // Each event exercises a different reference path for the same filters.
     $rows = [
       1 => [
         'type' => 'event',
+        'status' => 1,
         'field_place.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id' => '1',
         'field_place.entity:taxonomy_term.field_official_id' => '11',
         'field_event_organiser.entity:node.field_official_id' => 101,
       ],
       2 => [
         'type' => 'event',
+        'status' => 1,
         'field_place.entity:taxonomy_term.field_municipality.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id' => '2',
         'field_place.entity:taxonomy_term.field_municipality.entity:taxonomy_term.field_official_id' => '12',
         'field_event_organiser.entity:node.field_parent_organisation.entity:node.field_official_id' => 102,
       ],
       3 => [
         'type' => 'event',
+        'status' => 1,
         'field_place.entity:taxonomy_term.field_regions.entity:taxonomy_term.field_official_id' => '3',
         'field_place.entity:taxonomy_term.field_official_id' => '13',
         'field_event_organiser.entity:node.field_official_id' => 103,
       ],
+      4 => ['type' => 'event', 'status' => 0],
+      5 => ['type' => 'event', 'status' => 1],
     ];
     $query->method('execute')->willReturnCallback(fn () => array_keys(array_filter(
       $rows, fn (array $row) => $this->matchesRow($conditions, $row, $parent_field_exists),
@@ -81,6 +90,7 @@ class IcalControllerTest extends TestCase {
 
     self::assertSame(200, $response->getStatusCode());
     self::assertSame('text/calendar; charset=utf-8', $response->headers->get('Content-Type'));
+    self::assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
     preg_match_all('/SUMMARY:Event (\d+)/', $response->getContent(), $matches);
     self::assertSame(array_map('strval', $expected_ids), $matches[1]);
   }
@@ -122,6 +132,43 @@ class IcalControllerTest extends TestCase {
   }
 
   /**
+   * Tests exporting several organisers in the feed and single-event download.
+   */
+  public function testOrganiserProperties(): void {
+    $event = $this->eventNode(1, [
+      $this->organisation('Espoon Vihreät ry', '030'),
+      $this->organisation('Nimi, ry', '29'),
+      $this->organisation('Järjestäjä ilman tunnistetta', ''),
+      $this->organisation('Julkaisematon yhdistys', '99', FALSE),
+    ]);
+
+    $query = $this->createMock(QueryInterface::class);
+    $query->method('condition')->willReturnSelf();
+    $query->method('accessCheck')->willReturnSelf();
+    $query->method('addMetaData')->willReturnSelf();
+    $query->method('execute')->willReturn([1]);
+    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage->method('getQuery')->willReturn($query);
+    $storage->method('loadMultiple')->willReturn([$event]);
+    $entity_type_manager = $this->createMock(EntityTypeManagerInterface::class);
+    $entity_type_manager->method('getStorage')->willReturn($storage);
+    $controller = new IcalController($entity_type_manager, $this->createMock(EntityFieldManagerInterface::class));
+
+    $feed = $controller->getIcal(Request::create('/events.ics', server: ['HTTP_ORIGIN' => 'https://example.net']));
+    $download = $controller->getEventIcal($event);
+    self::assertSame('*', $feed->headers->get('Access-Control-Allow-Origin'));
+    self::assertFalse($download->headers->has('Access-Control-Allow-Origin'));
+    foreach ([$feed, $download] as $response) {
+      preg_match_all('/^X-ORGANISER[;:].*\r$/m', $response->getContent(), $lines);
+      self::assertSame([
+        "X-ORGANISER;X-ORGANISER-ID=030:Espoon Vihreät ry\r",
+        "X-ORGANISER;X-ORGANISER-ID=29:Nimi\\, ry\r",
+        "X-ORGANISER:Järjestäjä ilman tunnistetta\r",
+      ], $lines[0]);
+    }
+  }
+
+  /**
    * Evaluates the query conditions against a fixture row.
    */
   private function matchesRow(ConditionInterface $group, array $row, bool $parent_field_exists = TRUE): bool {
@@ -142,7 +189,7 @@ class IcalControllerTest extends TestCase {
   /**
    * Creates a minimal event that can be exported by the real iCal library.
    */
-  private function eventNode(int $id): NodeInterface {
+  private function eventNode(int $id, array $organisers = []): NodeInterface {
     $empty_field = $this->createMock(FieldItemListInterface::class);
     $empty_field->method('getValue')->willReturn([]);
     $uuid = $this->createMock(FieldItemListInterface::class);
@@ -158,10 +205,37 @@ class IcalControllerTest extends TestCase {
     $url->method('toString')->willReturn('https://example.com/event/' . $id);
     $node = $this->createMock(Node::class);
     $node->method('id')->willReturn($id);
+    $node->method('getType')->willReturn('event');
+    $node->method('isPublished')->willReturn(TRUE);
+    $node->method('access')->with('view', self::isInstanceOf(AnonymousUserSession::class))
+      ->willReturn($id !== 5);
     $node->method('getTitle')->willReturn('Event ' . $id);
     $node->method('toUrl')->willReturn($url);
     $node->method('__get')->willReturnCallback(fn ($name) => $fields[$name]);
+    if ($organisers) {
+      $field = $this->createMock(EntityReferenceFieldItemListInterface::class);
+      $field->method('referencedEntities')->willReturn($organisers);
+      $node->method('hasField')->with('field_event_organiser')->willReturn(TRUE);
+      $node->method('get')->with('field_event_organiser')->willReturn($field);
+    }
     return $node;
+  }
+
+  /**
+   * Creates an organisation with an optional official ID.
+   */
+  private function organisation(string $name, string $official_id, bool $published = TRUE): NodeInterface {
+    $organiser = $this->createMock(NodeInterface::class);
+    $organiser->method('bundle')->willReturn('organisation');
+    $organiser->method('getTitle')->willReturn($name);
+    $organiser->method('isPublished')->willReturn($published);
+    $organiser->method('access')->with('view', self::isInstanceOf(AnonymousUserSession::class))
+      ->willReturn(TRUE);
+    $organiser->method('hasField')->with('field_official_id')->willReturn(TRUE);
+    $field = $this->createMock(FieldItemListInterface::class);
+    $field->method('getString')->willReturn($official_id);
+    $organiser->method('get')->with('field_official_id')->willReturn($field);
+    return $organiser;
   }
 
 }

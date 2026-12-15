@@ -9,6 +9,8 @@ use DateTimeZone;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\ical\OrganiserEventFactory;
 use Drupal\node\NodeInterface;
 use Eluceo\iCal\Domain\Entity\Calendar;
 use Eluceo\iCal\Domain\Entity\Event;
@@ -56,25 +58,24 @@ class IcalController implements ContainerInjectionInterface {
       throw new NotFoundHttpException();
     }
 
-    $event = $this->buildEvent($node);
-    $calendar = new Calendar([$event]);
-    $component = (new CalendarFactory())->createCalendar($calendar);
-
     $filename = 'tapahtuma-' . $node->id() . '.ics';
-    return new Response((string) $component, 200, [
+    return new Response($this->buildCalendar([$node]), 200, [
       'Content-Type' => 'text/calendar; charset=utf-8',
       'Content-Disposition' => 'attachment; filename="' . $filename . '"',
     ]);
   }
 
   /**
-   * Returns a filtered ICS feed of all events.
+   * Returns a filtered ICS feed of publicly visible events.
    */
   public function getIcal(Request $request): Response {
+    $public_account = new AnonymousUserSession();
     $storage = $this->entityTypeManager->getStorage('node');
     $query = $storage->getQuery()
       ->condition('type', 'event')
-      ->accessCheck(FALSE);
+      ->condition('status', 1)
+      ->accessCheck(TRUE)
+      ->addMetaData('account', $public_account);
 
     $conditions = $query->orConditionGroup();
     $has_optional_filter = FALSE;
@@ -130,18 +131,14 @@ class IcalController implements ContainerInjectionInterface {
         ->loadRegistrationsForCandidateByEvent($candidate, array_map('intval', $event_ids));
     }
 
-    $nodes = $storage->loadMultiple($event_ids);
+    $nodes = array_filter(
+      $storage->loadMultiple($event_ids),
+      static fn (NodeInterface $node): bool => $node->isPublished() && $node->access('view', $public_account),
+    );
 
-    $events = [];
-    foreach ($nodes as $node) {
-      $events[] = $this->buildEvent($node, $candidate_registration_by_event[(int) $node->id()] ?? NULL);
-    }
-
-    $calendar = new Calendar($events);
-    $component = (new CalendarFactory())->createCalendar($calendar);
-
-    return new Response((string) $component, 200, [
+    return new Response($this->buildCalendar($nodes, $candidate_registration_by_event), 200, [
       'Content-Type' => 'text/calendar; charset=utf-8',
+      'Access-Control-Allow-Origin' => '*',
     ]);
   }
 
@@ -176,6 +173,22 @@ class IcalController implements ContainerInjectionInterface {
       }
     }
     return array_values(array_unique($values));
+  }
+
+  /**
+   * Renders event nodes and their public organiser details as iCalendar.
+   */
+  private function buildCalendar(array $nodes, array $candidate_registration_by_event = []): string {
+    $events = [];
+    $nodes_by_uid = [];
+    foreach ($nodes as $node) {
+      $event = $this->buildEvent($node, $candidate_registration_by_event[(int) $node->id()] ?? NULL);
+      $events[] = $event;
+      $nodes_by_uid[(string) $event->getUniqueIdentifier()] = $node;
+    }
+
+    $factory = new CalendarFactory(new OrganiserEventFactory($nodes_by_uid));
+    return (string) $factory->createCalendar(new Calendar($events));
   }
 
   /**

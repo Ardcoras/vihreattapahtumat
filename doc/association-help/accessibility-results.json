@@ -1,0 +1,44 @@
+{
+  "landing": {
+    "axe_violations": [],
+    "responsive_checks": [
+      {
+        "width": 1280,
+        "text_scale": 1,
+        "horizontal_overflow": false
+      },
+      {
+        "width": 320,
+        "text_scale": 1,
+        "horizontal_overflow": false
+      },
+      {
+        "width": 320,
+        "text_scale": 2,
+        "horizontal_overflow": false
+      }
+    ],
+    "keyboard_links_checked": 56
+  },
+  "instructions": {
+    "axe_violations": [],
+    "responsive_checks": [
+      {
+        "width": 1280,
+        "text_scale": 1,
+        "horizontal_overflow": false
+      },
+      {
+        "width": 320,
+        "text_scale": 1,
+        "horizontal_overflow": false
+      },
+      {
+        "width": 320,
+        "text_scale": 2,
+        "horizontal_overflow": false
+      }
+    ],
+    "keyboard_links_checked": 57
+  }
+}

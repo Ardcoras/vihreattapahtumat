@@ -13,6 +13,16 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\taxonomy\TermInterface;
 
 /**
+ * Implements hook_preprocess_html().
+ */
+function vihreat_tapahtumat_preprocess_html(array &$variables): void {
+  $node = \Drupal::routeMatch()->getParameter('node');
+  if ($node instanceof NodeInterface && $node->getType() === 'page' && $node->hasField('field_body') && str_contains((string) $node->get('field_body')->value, 'class="association-help ')) {
+    $variables['attributes']['class'][] = 'association-help-page';
+  }
+}
+
+/**
  * Implements hook_preprocess_page().
  */
 function vihreat_tapahtumat_preprocess_page(&$variables) {
@@ -166,6 +176,14 @@ function vihreat_tapahtumat_preprocess_taxonomy_term(&$variables) {
  */
 function vihreat_tapahtumat_preprocess_node(&$variables) {
   $node = $variables['node'];
+
+  // These content wrappers also work on unpublished page previews, before aliases exist.
+  if ($node->getType() === 'page' && $variables['view_mode'] === 'full' && $node->hasField('field_body')) {
+    $body = (string) $node->get('field_body')->value;
+    if (str_contains($body, 'class="association-help ')) {
+      $variables['#attached']['library'][] = 'vihreat_tapahtumat/association-help';
+    }
+  }
 
   if ($node->getType() !== 'event' && $node->getType() !== 'organisation') {
     return;

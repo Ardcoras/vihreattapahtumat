@@ -12,6 +12,6 @@ filters:
     status: true
     weight: -10
     settings:
-      allowed_html: '<br> <p> <h2> <h3> <h4> <h5> <h6> <strong> <em> <a href> <ul> <ol reversed start> <li>'
+      allowed_html: '<br> <p class> <h2> <h3> <h4> <h5> <h6> <strong> <em> <a class href> <ul class> <ol class reversed start> <li> <div class> <section class id> <span class aria-hidden> <code> <pre tabindex> <nav aria-label>'
       filter_html_help: true
       filter_html_nofollow: false

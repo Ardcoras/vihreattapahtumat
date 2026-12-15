@@ -1,0 +1,66 @@
+<div class="association-help association-instructions">
+  <p>Kalenteri on testikäytössä. Tästä löydät tunnuksen, käyttöoikeuksien ja kalenteritilausten käytännön ohjeet. <a href="/ohje">Tutustu ensin kalenterin hyötyihin yhdistykselle</a>.</p>
+  <nav aria-label="Käyttöohjeiden aiheet"><ul class="association-help__toc">
+    <li><a href="#tunnukset">Tunnukset</a></li><li><a href="#oikeudet">Käyttöoikeudet</a></li><li><a href="#tilaukset">Kalenteritilaukset</a></li><li><a href="#wordpress">WordPress</a></li><li><a href="#ehdokkaat">Ehdokkaat</a></li><li><a href="#discord">Discord</a></li><li><a href="#ongelmat">Ongelmatilanteet ja tuki</a></li>
+  </ul></nav>
+
+  <section id="tunnukset"><h2>Tunnuksen hakeminen</h2>
+    <p><a href="/user/register">Hae käyttäjätunnusta hakulomakkeella</a>. Hakemukset käsitellään manuaalisesti, joten tunnusta ei välttämättä voi käyttää heti hakemuksen lähettämisen jälkeen.</p>
+    <p>Hyväksytyllä tunnuksella voit kirjautua kalenteriin ja lisätä tapahtumia käyttöoikeuksiesi mukaisesti. Kerro ylläpidolle, minkä yhdistyksen tai piirin tapahtumia ylläpidät, jos tarvitset järjestäjän hallintaoikeuksia.</p>
+  </section>
+
+  <section id="oikeudet"><h2>Järjestäjät ja käyttöoikeudet</h2>
+    <p>Yhdistyksen pääkäyttäjä voi antaa yhdistyksen sivun kautta muille käyttäjille oikeuksia muokata ja poistaa tapahtumia, joissa yhdistys on järjestäjänä. Käyttäjät määritetään yhdistyksen <strong>Tapahtumien ylläpitäjät</strong> -kentässä. Tarvittaessa kalenterin ylläpito auttaa oikeuksien myöntämisessä.</p>
+    <p>Myös piirin tapahtumien ylläpitäjät voivat lisätä ja muokata piirin jäsenyhdistysten tapahtumia, kun jäsenyhdistyksen <strong>Emojärjestö</strong>-kentässä on kyseinen piiri. Oikeus perustuu tähän suoraan emojärjestösuhteeseen; se ei synny pelkästä käyttäjän kotipaikasta eikä periydy automaattisesti usean järjestöportaan läpi.</p>
+    <p>Valitse uutta tapahtumaa lisätessä järjestäjäksi yhdistys, jonka tapahtumia saat hallita. Jos yhdistystä ei löydy valinnasta tai muokkaus ei onnistu, tarkista oikeudet pääkäyttäjältä tai ylläpidolta. Sivuston ylläpitäjillä ja tapahtuman tekijällä voi olla myös Drupalissa erikseen myönnettyjä oikeuksia.</p>
+  </section>
+
+  <section id="tilaukset"><h2>Tapahtumien tilaaminen omaan kalenteriin</h2>
+    <p>Voit tilata tapahtumat ICS-syötteenä. Etsi kalenterisovelluksestasi toiminto, kuten ”Tilaa kalenteri” tai ”Lisää kalenteri URL-osoitteesta”, ja anna syötteen osoite. Tarkka toiminto riippuu käyttämästäsi sovelluksesta tai palvelusta.</p>
+    <p>Valitse jatkuva kalenteritilaus, jos haluat myöhemmät muutokset mukaan. Pelkkä ICS-tiedoston kertaluonteinen tuonti ei ole sama asia kuin tilaus. Ulkoinen palvelu päättää tilausten päivitysaikataulusta.</p>
+    <p><a href="/ohje/syote">Muodosta oman kalenterisyötteesi osoite</a>. Syötteen virallinen verkkotunnus on <strong>tapahtumat.vihreat.fi</strong>.</p>
+    <h3>Valmiita, tarkistettuja esimerkkejä</h3>
+    <ul>
+      <li>Turun kunnan tapahtumat, kuntanumero 853: <a href="https://tapahtumat.vihreat.fi/events.ics?city=853">Tilaa Turun tapahtumat</a>.</li>
+      <li>Turun vihreiden tapahtumat, järjestäjän virallinen tunnus 110: <a href="https://tapahtumat.vihreat.fi/events.ics?organiser=110">Tilaa Turun vihreiden tapahtumat</a>.</li>
+      <li>Varsinais-Suomen maakunnan tapahtumat, maakuntakoodi 02: <a href="https://tapahtumat.vihreat.fi/events.ics?region=02">Tilaa Varsinais-Suomen tapahtumat</a>.</li>
+    </ul>
+    <p>Kunnan rajaus tehdään virallisella kuntanumerolla, järjestäjän rajaus yhdistyksen virallisella tunnuksella ja maakunnan rajaus maakuntakoodilla. Nämä eivät ole Drupalin sivujen tai luokittelutermien sisäisiä numeroita. Säilytä maakuntakoodin alkunolla.</p>
+    <p>Oman yhdistyksen osoitteen löydät helpoiten syötteen muodostajasta. Yhdistyksen sivulla voi myös olla upotusosoite. Jos sen tunnus poikkeaa syötteen muodostajan arvosta tai osoite käyttää vanhaa verkkotunnusta, käytä muodostajan osoitetta.</p>
+    <p>Kuntanumeroita ja maakuntakoodeja voi tarkistaa <a href="https://stat.fi/fi/luokitukset">Tilastokeskuksen luokituksista</a>. Syötteen muodostajasta näet kalenterin käytössä olevat vaihtoehdot.</p>
+  </section>
+
+  <section id="wordpress"><h2>Tapahtumat WordPress-sivustolle</h2>
+    <p>WordPressiä ei tarvita yhteisen kalenterin käyttöön. Seuraava ohje koskee vain tapahtumien näyttämistä yhdistyksen WordPress-sivustolla.</p>
+    <ol>
+      <li>Asenna <a href="https://wordpress.org/plugins/ics-calendar/">ICS Calendar -lisäosa</a> WordPressin ylläpidossa kohdasta <strong>Lisäosat</strong>. Voit käyttää lisäosahakua tai ladata lisäosapaketin ja valita <strong>Lataa lisäosa</strong>. Asentaminen edellyttää sivuston ylläpito-oikeuksia.</li>
+      <li>Avaa sivu, jolla haluat näyttää tapahtumat, tai luo uusi Tapahtumat-sivu.</li>
+      <li>Lisää <strong>Shortcode</strong>-lohko ja liitä siihen esimerkin kaltainen koodi. Korvaa syötteen osoite omalla rajauksellasi.</li>
+    </ol>
+    <pre tabindex="0"><code>[ics_calendar url="https://tapahtumat.vihreat.fi/events.ics?city=853" view="basic" linktitles="true" format="j.n.Y"]</code></pre>
+    <p>Esimerkki näyttää Turun kunnan tapahtumat. Oman yhdistyksen tapahtumille käytä syötteen muodostajasta saatua järjestäjärajausta. Näkymän asetukset löytyvät <a href="https://icscalendar.com/icsdocs/">ICS Calendarin käyttöohjeesta</a>. WordPressin ja lisäosan välimuistit voivat viivästyttää muutoksia.</p>
+    <h3>Huomio Artcloudin tapahtumalisäosasta siirryttäessä</h3>
+    <p>Artcloudin tapahtumalisäosa voi ohjata osoitteen <code>/tapahtumat</code> omaan näkymäänsä ja syrjäyttää samassa osoitteessa olevan tavallisen sisältösivun. Nykyisen ohjeen mukaan vanha tapahtumalisäosa on poistettava ennen sen korvaamista uudella Tapahtumat-sivulla.</p>
+    <p><strong>Varmuuskopioi vanhat tapahtumat ennen lisäosan poistamista</strong> esimerkiksi WordPressin Vie-toiminnolla. Varmista myös sivuston palautusmahdollisuus. Sovi muutoksesta sivuston ylläpitäjän kanssa ja kokeile se ensin testiympäristössä.</p>
+  </section>
+
+  <section id="ehdokkaat"><h2>Ehdokkaan osallistuminen ja oma kalenteri</h2>
+    <p>Ehdokkaan nimetyt ylläpitäjät voivat ilmoittaa ehdokkaan tapahtumaan, muokata osallistumisen tietoja ja perua osallistumisen. Myös tapahtumaa muokkaavat käyttäjät voivat hallita sen ehdokasosallistumisia. Tarvitset kalenteriin luodun ehdokassivun ja asianmukaiset ylläpito-oikeudet; pelkkä käyttäjätunnus ei tee sinusta ehdokkaan ylläpitäjää.</p>
+    <p>Avaa tapahtuma, valitse hallitsemasi ehdokas ja tallenna osallistuminen. Jos valintaa ei näy, pyydä ylläpitoa tarkistamaan ehdokassivu ja ylläpitäjäliitos. Uusi osallistuminen edellyttää, että tapahtuman ilmoittautuminen on avoinna. Tarkista alkamisaika, mahdollinen määräaika, paikkaraja ja peruutustila.</p>
+    <p>Ehdokkaan osallistumisista saa oman tapahtumalistan ja kalenteritilauksen. Ehdokasrajauksessa käytetään kalenterin ehdokassivun tunnusnumeroa, jonka saat ylläpidolta. Korvaa seuraavan osoitteen paikkamerkki tällä numerolla:</p><pre tabindex="0"><code>https://tapahtumat.vihreat.fi/events.ics?candidate=EHDOKKAAN_TUNNUS</code></pre>
+  </section>
+
+  <section id="discord"><h2>Discord-botit tapahtumien ja osallistumisten apuna</h2>
+    <p>Discord-botti voi helpottaa uuden tapahtuman lisäämistä: tapahtuman tiedot lähetetään kalenteriin, ja tapahtuma tulee samaan yhteiseen näkymään. Järjestäjäoikeudet tarvitaan myös botin kautta lisättäessä. Saat tapahtumien lisäämiseen tarkoitetun botin käyttöön ylläpidon kautta.</p>
+    <p>Ehdokasbotti voi näyttää alueen julkisia tapahtumia, ilmoittaa tunnistetun ehdokkaan mukaan ja perua osallistumisen. Kalenteri tarkistaa osallistumisen ehdot. Mahdolliset seitsemän päivän ja vuorokauden muistutukset hoitaa botti, ei kalenteritilaus.</p>
+    <p>Molemmat botit ovat käytettävissä ylläpidon kautta. Ylläpito auttaa käyttöönotossa sekä käyttäjien yhdistämisessä kalenterin tietoihin. Älä lähetä rajapinta-avaimia Discord-keskusteluun. <a href="#tuki">Kysy botin käyttöönotosta ylläpidolta</a>.</p>
+  </section>
+
+  <section id="ongelmat"><h2>Jos käyttöönotto ei onnistu</h2>
+    <h3>Tunnus tai tapahtuman muokkaus ei toimi</h3><p>Hakemus voi odottaa käsittelyä. Tarkista kirjautuminen sekä yhdistyksen tai sen emojärjestön tapahtumien hallintaoikeudet. Ilmoita ylläpidolle käyttäjätunnus, yhdistys ja ongelmallisen tapahtuman osoite.</p>
+    <h3>Syöte on tyhjä tai näyttää väärät tapahtumat</h3><p>Muodosta osoite uudelleen syötteen muodostajalla. Tarkista rajauksen virallinen tunnus, tapahtuman järjestäjä tai sijainti sekä tapahtuman julkaisu. Sivuston sisäinen sivunumero ei välttämättä ole järjestäjän virallinen tunnus.</p>
+    <h3>Muutos ei näy verkkosivuilla tai omassa kalenterissa</h3><p>Tarkista ensin tapahtuma yhteisestä kalenterista. Ulkoinen palvelu voi käyttää välimuistia ja hakea syötteen vasta myöhemmin. Tarkista palvelun omat päivitysasetukset ja se, että kalenteri on tilattu eikä vain tuotu kertaluonteisesti.</p>
+    <h3>WordPressin Tapahtumat-sivu ei vaihdu</h3><p>Tarkista, ohjaako Artcloudin vanha tapahtumalisäosa edelleen samaa osoitetta. Varmuuskopioi sisältö ja sovi poistosta sivuston ylläpitäjän kanssa ennen muutoksia.</p>
+  </section>
+  <section id="tuki"><h2>Kysy apua käyttöönottoon</h2><p>Kalenteria ylläpitää Jyri-Petteri Paloposki. Sähköpostiosoite on muotoa <code>etu.suku@vihreat.fi</code>.</p><p><a href="/ohje">Palaa yhdistyksille tarkoitettuun esittelyyn</a> tai <a href="/calendar">avaa tapahtumakalenteri</a>.</p></section>
+</div>
